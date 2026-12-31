@@ -1,5 +1,5 @@
 /**
- * External Uptime & Cloudflare Error 1102 Watchdog for The IELTS Studio & The PTE Studio.
+ * External Uptime & Cloudflare Error 1102 Watchdog for IELTS Studio, PTE Studio & CELPIP Studio.
  * Runs completely outside Cloudflare (via GitHub Actions every 15 minutes) so it catches
  * full-page 503 Error 1102 crashes, 5xx outages, and broken Listening audio even when
  * a website itself cannot run code.
@@ -41,6 +41,23 @@ const SITES = [
       { path: "/tutor", kind: "html", label: "AI Tutor" },
       { path: "/pte-australia", kind: "html", label: "PTE Australia" },
       { path: "/pte-canada", kind: "html", label: "PTE Canada" },
+      { path: "/sitemap.xml", kind: "xml", label: "Sitemap" },
+    ],
+  },
+  {
+    name: "CELPIP Studio",
+    url: process.env.WATCHDOG_CELPIP_URL || "https://thecelpipstudio.com",
+    checks: [
+      { path: "/", kind: "html", label: "Homepage" },
+      { path: "/subscribe", kind: "html", label: "Pricing / Subscribe" },
+      { path: "/celpip-mock-test", kind: "html", label: "Mock Tests" },
+      { path: "/celpip-practice-test", kind: "html", label: "Practice Tests" },
+      { path: "/celpip-listening-practice", kind: "html", label: "Listening Practice" },
+      { path: "/celpip-reading-practice", kind: "html", label: "Reading Practice" },
+      { path: "/celpip-writing-practice", kind: "html", label: "Writing Practice" },
+      { path: "/celpip-speaking-practice", kind: "html", label: "Speaking Practice" },
+      { path: "/ai-celpip-teacher", kind: "html", label: "AI CELPIP Teacher" },
+      { path: "/celpip-clb-calculator", kind: "html", label: "CLB Calculator" },
       { path: "/sitemap.xml", kind: "xml", label: "Sitemap" },
     ],
   },
