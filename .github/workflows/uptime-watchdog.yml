@@ -1,0 +1,36 @@
+name: External Uptime & Error 1102 Watchdog
+
+on:
+  schedule:
+    # Runs every 15 minutes in this public repo (unlimited free GitHub Actions minutes).
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      send_test_alert:
+        description: "Send a test Telegram alert even when all checks pass"
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-watchdog
+  cancel-in-progress: true
+
+jobs:
+  check-live-site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check live IELTS Studio pages & Listening audio
+        env:
+          TELEGRAM_ALERT_BOT_TOKEN: ${{ secrets.TELEGRAM_ALERT_BOT_TOKEN }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+          WATCHDOG_SEND_TEST: ${{ github.event.inputs.send_test_alert || 'false' }}
+        run: node scripts/uptime-watchdog.mjs
