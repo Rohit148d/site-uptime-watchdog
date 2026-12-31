@@ -1,30 +1,52 @@
 /**
- * External Uptime & Cloudflare Error 1102 Watchdog for The IELTS Studio.
+ * External Uptime & Cloudflare Error 1102 Watchdog for The IELTS Studio & The PTE Studio.
  * Runs completely outside Cloudflare (via GitHub Actions every 15 minutes) so it catches
  * full-page 503 Error 1102 crashes, 5xx outages, and broken Listening audio even when
- * the website itself cannot run code.
+ * a website itself cannot run code.
  */
 
-const SITE_URL = process.env.WATCHDOG_SITE_URL || "https://theieltsstudio.com";
 const BOT_TOKEN = (process.env.TELEGRAM_ALERT_BOT_TOKEN || "").trim();
 const CHAT_ID = (process.env.TELEGRAM_ALERT_CHAT_ID || "").trim();
 const SEND_TEST = process.env.WATCHDOG_SEND_TEST === "true";
 
-const CHECKS = [
-  { path: "/", kind: "html", label: "Homepage" },
-  { path: "/pricing", kind: "html", label: "Pricing" },
-  { path: "/cue-cards", kind: "html", label: "Cue Cards" },
-  { path: "/ielts-mock-tests", kind: "html", label: "Mock Tests" },
-  { path: "/ielts-practice-tests", kind: "html", label: "Practice Tests" },
-  { path: "/ielts-practice-tests/ielts-listening-practice-test-1", kind: "html", label: "Free Listening Test" },
-  { path: "/ielts-for-australia-pr", kind: "html", label: "Australia PR Calculator" },
-  { path: "/ielts-for-uk-visa", kind: "html", label: "UK Visa Checker" },
-  { path: "/api/pricing/region", kind: "json", label: "Pricing Region API" },
-  { path: "/api/listening/ls-t33-s1/audio", kind: "audio-manifest", label: "Listening Audio Manifest" },
-  { path: "/sitemap.xml", kind: "xml", label: "Sitemap" },
+const SITES = [
+  {
+    name: "IELTS Studio",
+    url: process.env.WATCHDOG_IELTS_URL || "https://theieltsstudio.com",
+    checks: [
+      { path: "/", kind: "html", label: "Homepage" },
+      { path: "/pricing", kind: "html", label: "Pricing" },
+      { path: "/cue-cards", kind: "html", label: "Cue Cards" },
+      { path: "/ielts-mock-tests", kind: "html", label: "Mock Tests" },
+      { path: "/ielts-practice-tests", kind: "html", label: "Practice Tests" },
+      { path: "/ielts-practice-tests/ielts-listening-practice-test-1", kind: "html", label: "Free Listening Test" },
+      { path: "/ielts-for-australia-pr", kind: "html", label: "Australia PR Calculator" },
+      { path: "/ielts-for-uk-visa", kind: "html", label: "UK Visa Checker" },
+      { path: "/api/pricing/region", kind: "json", label: "Pricing Region API" },
+      { path: "/api/listening/ls-t33-s1/audio", kind: "audio-manifest", label: "Listening Audio Manifest" },
+      { path: "/sitemap.xml", kind: "xml", label: "Sitemap" },
+    ],
+  },
+  {
+    name: "PTE Studio",
+    url: process.env.WATCHDOG_PTE_URL || "https://theptestudio.com",
+    checks: [
+      { path: "/", kind: "html", label: "Homepage" },
+      { path: "/pricing", kind: "html", label: "Pricing" },
+      { path: "/practice", kind: "html", label: "Practice Hub" },
+      { path: "/mock", kind: "html", label: "Mock Tests" },
+      { path: "/diagnostic", kind: "html", label: "Diagnostic Test" },
+      { path: "/scores", kind: "html", label: "Score Conversion" },
+      { path: "/guides", kind: "html", label: "Guides" },
+      { path: "/tutor", kind: "html", label: "AI Tutor" },
+      { path: "/pte-australia", kind: "html", label: "PTE Australia" },
+      { path: "/pte-canada", kind: "html", label: "PTE Canada" },
+      { path: "/sitemap.xml", kind: "xml", label: "Sitemap" },
+    ],
+  },
 ];
 
-const UA = "IELTS-Studio-Watchdog/1.0 (+https://theieltsstudio.com)";
+const UA = "Site-Uptime-Watchdog/1.0 (+https://theieltsstudio.com)";
 
 async function sendTelegram(text) {
   if (!BOT_TOKEN || !CHAT_ID) {
@@ -49,8 +71,8 @@ async function sendTelegram(text) {
   return true;
 }
 
-async function probeOnce(check) {
-  const url = `${SITE_URL}${check.path}`;
+async function probeOnce(siteUrl, check) {
+  const url = `${siteUrl}${check.path}`;
   try {
     const res = await fetch(url, {
       headers: {
@@ -100,46 +122,64 @@ async function probeOnce(check) {
   }
 }
 
-async function probeWithRetry(check) {
-  const first = await probeOnce(check);
+async function probeWithRetry(siteUrl, check) {
+  const first = await probeOnce(siteUrl, check);
   if (first.ok) return first;
   await new Promise((r) => setTimeout(r, 3_000));
-  return probeOnce(check);
+  return probeOnce(siteUrl, check);
 }
 
 async function main() {
-  const failures = [];
-  for (const check of CHECKS) {
-    const result = await probeWithRetry(check);
-    console.log(`[watchdog] ${result.ok ? "PASS" : "FAIL"} ${result.status} ${check.path} — ${result.reason}`);
-    if (!result.ok) {
-      failures.push({ ...check, ...result });
+  const siteReports = [];
+  let totalFailures = 0;
+
+  for (const site of SITES) {
+    const failures = [];
+    for (const check of site.checks) {
+      const result = await probeWithRetry(site.url, check);
+      console.log(
+        `[watchdog] [${site.name}] ${result.ok ? "PASS" : "FAIL"} ${result.status} ${check.path} — ${result.reason}`,
+      );
+      if (!result.ok) {
+        failures.push({ ...check, ...result });
+      }
     }
+    totalFailures += failures.length;
+    siteReports.push({ site, failures });
   }
 
   const stamp = new Date().toISOString().replace("T", " ").slice(0, 19);
 
-  if (failures.length > 0) {
-    const lines = [
-      "🚨 IELTS Studio External Watchdog ALERT",
-      `${failures.length} of ${CHECKS.length} checks failed on ${SITE_URL}:`,
-      "",
-      ...failures.map((f) => `• ${f.label} (${f.path}): ${f.reason}`),
-      "",
-      `Checked (UTC): ${stamp}`,
-    ];
+  if (totalFailures > 0) {
+    const failedSites = siteReports.filter((r) => r.failures.length > 0);
+    const titleNames = failedSites.map((r) => r.site.name).join(" & ");
+    const lines = [`🚨 External Watchdog ALERT — ${titleNames}`];
+
+    for (const { site, failures } of failedSites) {
+      lines.push("", `${site.name} (${site.url}) — ${failures.length}/${site.checks.length} failed:`);
+      for (const f of failures) {
+        lines.push(`• ${f.label} (${f.path}): ${f.reason}`);
+      }
+    }
+    lines.push("", `Checked (UTC): ${stamp}`);
     await sendTelegram(lines.join("\n"));
     process.exit(1);
   }
 
+  const summaryLines = siteReports.map(
+    ({ site }) => `• ${site.name} (${site.url}): ${site.checks.length}/${site.checks.length} passed`,
+  );
+
   if (SEND_TEST) {
     const sent = await sendTelegram(
-      `✅ IELTS Studio Watchdog test alert\nAll ${CHECKS.length}/${CHECKS.length} live checks passed on ${SITE_URL}.\nTime (UTC): ${stamp}`,
+      ["✅ Site Watchdog test alert — All checks healthy!", "", ...summaryLines, "", `Time (UTC): ${stamp}`].join(
+        "\n",
+      ),
     );
     console.log("[watchdog] Test alert sent:", sent);
   }
 
-  console.log(`[watchdog] All ${CHECKS.length}/${CHECKS.length} checks healthy.`);
+  console.log(`[watchdog] All sites healthy (${SITES.reduce((n, s) => n + s.checks.length, 0)} checks passed).`);
 }
 
 await main();

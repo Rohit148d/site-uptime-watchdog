@@ -4,8 +4,8 @@ Lightweight external uptime watchdog running every **15 minutes** on GitHub Acti
 
 ## What It Checks
 
-- Core public pages on `https://theieltsstudio.com` (Homepage, Pricing, Cue Cards, Mock Tests, Practice Tests, Free Listening Test, Australia PR Calculator, UK Visa Checker)
-- Public JSON/XML endpoints (`/api/pricing/region`, `/api/listening/ls-t33-s1/audio`, `/sitemap.xml`)
+- **IELTS Studio (`https://theieltsstudio.com`)** — 11 checks: Homepage, Pricing, Cue Cards, Mock Tests, Practice Tests, Free Listening Test, Australia PR Calculator, UK Visa Checker, `/api/pricing/region`, Listening Audio manifest, and Sitemap
+- **PTE Studio (`https://theptestudio.com`)** — 11 checks: Homepage, Pricing, Practice Hub, Mock Tests, Diagnostic Test, Score Conversion, Guides, AI Tutor, PTE Australia, PTE Canada, and Sitemap
 - Specifically detects **Cloudflare Error 1102** (`503 Worker exceeded resource limits`), `5xx` errors, broken Listening audio manifests, and rendered error boundaries
 - Retries any failing URL once after 3 seconds before alerting to prevent false alarms
 
